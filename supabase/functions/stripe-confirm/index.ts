@@ -58,3 +58,4 @@ Deno.serve(async (req) => {
     return respond({ error: 'Unable to confirm payment' }, 500);
   }
 });
+
