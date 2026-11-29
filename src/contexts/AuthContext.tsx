@@ -64,59 +64,71 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let mounted = true;
+
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!mounted) return;
       setSession(session);
-      setUser(null);
       if (session?.user) {
         fetchProfile(session.user.id);
         checkAdminSession();
       } else {
+        setUser(null);
+        setProfile(null);
         setLoading(false);
       }
     }).catch((error) => {
+      if (!mounted) return;
       console.error('Unable to restore the current session:', error);
       setSession(null);
       setUser(null);
+      setProfile(null);
       setLoading(false);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      (async () => {
-        setSession(session);
+      if (!mounted) return;
+      setSession(session);
+      if (session?.user) {
+        fetchProfile(session.user.id);
+        checkAdminSession();
+      } else {
         setUser(null);
-        if (session?.user) {
-          await fetchProfile(session.user.id);
-          await checkAdminSession();
-        } else {
-          setProfile(null);
-          setAdminUser(null);
-          setUserTier(null);
-          setTokenBalance(null);
-          setLoading(false);
-        }
-      })();
+        setProfile(null);
+        setAdminUser(null);
+        setUserTier(null);
+        setTokenBalance(null);
+        setLoading(false);
+      }
     });
 
-    const subscriptionChannel = supabase
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  // Realtime: refresh profile when the current user's subscription changes
+  useEffect(() => {
+    if (!user?.id) return;
+    const channel = supabase
       .channel('user-subscription-changes')
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
-          table: 'user_subscriptions'
+          table: 'user_subscriptions',
+          filter: `user_id=eq.${user.id}`,
         },
-        (payload) => {
-          if (user && (payload.new as any)?.user_id === user.id) {
-            fetchProfile(user.id);
-          }
+        () => {
+          fetchProfile(user.id);
         }
       )
       .subscribe();
 
     return () => {
-      subscription.unsubscribe();
-      supabase.removeChannel(subscriptionChannel);
+      supabase.removeChannel(channel);
     };
   }, [user?.id]);
 
@@ -183,9 +195,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setProfile(profileResult.data);
-      const { data: { session: currentSession } } = await supabase.auth.getSession();
-      if (currentSession?.user.id === userId) {
-        setUser(profileResult.data.status === 'approved' ? currentSession.user : null);
+      if (profileResult.data.status === 'approved') {
+        const { data: { session: currentSession } } = await supabase.auth.getSession();
+        if (currentSession?.user.id === userId) {
+          setUser(currentSession.user);
+        }
+      } else {
+        setUser(null);
       }
 
       if (tierResult.data && tierResult.data.length > 0) {
@@ -213,17 +229,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const { data } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle();
+      const [profileResult, tierResult] = await Promise.all([
+        supabase
+          .from('user_profiles')
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle(),
+        supabase.rpc('get_user_tier', { p_user_id: userId })
+      ]);
 
-      if (data) {
-        setProfile(data);
+      if (profileResult.data) {
+        setProfile(profileResult.data);
+        if (profileResult.data.status === 'approved') {
+          const { data: { session: currentSession } } = await supabase.auth.getSession();
+          if (currentSession?.user.id === userId) {
+            setUser(currentSession.user);
+          }
+        }
       }
+
+      if (tierResult.data && tierResult.data.length > 0) {
+        setUserTier(tierResult.data[0]);
+      }
+
+      await fetchTokenBalance(userId);
     } catch (error) {
       console.error('Error in createProfileIfMissing:', error);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -239,7 +272,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (data.user) {
         await fetchProfile(data.user.id);
 
-        // Check user approval status
+        // Check user approval status for error messaging
         const { data: statusData, error: statusError } = await supabase
           .rpc('get_user_status', { p_user_id: data.user.id });
 
@@ -277,13 +310,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             };
           }
 
-          // If user is approved, update last login
           if (userStatus === 'approved') {
             try {
               await supabase.rpc('update_user_last_login', { p_user_id: data.user.id });
             } catch (loginError) {
               console.error('Error updating last login:', loginError);
-              // Don't fail the login if this fails
             }
           }
         }
