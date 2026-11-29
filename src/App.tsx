@@ -4,10 +4,12 @@ import { HomePage } from './pages/HomePage';
 import { PricingPage } from './pages/PricingPage';
 import { SuccessPage } from './pages/SuccessPage';
 import { AuthPage } from './pages/AuthPage';
+import { AuthProvider } from './contexts/AuthContext';
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
       <Header />
       <Routes>
         <Route path="/" element={<HomePage />} />
@@ -16,6 +18,7 @@ export default function App() {
         <Route path="/auth" element={<AuthPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
