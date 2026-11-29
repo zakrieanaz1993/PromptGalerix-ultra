@@ -1,57 +1,64 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 
-interface CheckoutOptions {
+type CheckoutOptions = {
   priceId: string;
   mode: 'subscription' | 'payment';
-}
+  successUrl?: string;
+  cancelUrl?: string;
+};
 
 export function useCheckout() {
-  const [loadingPriceId, setLoadingPriceId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const initiateCheckout = async ({ priceId, mode }: CheckoutOptions) => {
-    setLoadingPriceId(priceId);
+  async function startCheckout(options: CheckoutOptions) {
+    setLoading(true);
     setError(null);
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
       if (!session) {
-        setError('You must be signed in to subscribe.');
-        setLoadingPriceId(null);
-        return;
+        throw new Error('You must be logged in to subscribe.');
       }
 
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-      const response = await fetch(`${supabaseUrl}/functions/v1/create-checkout`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${session.access_token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          priceId,
-          mode,
-          successUrl: `${window.location.origin}/success`,
-          cancelUrl: `${window.location.origin}/pricing`,
-        }),
-      });
+      const successUrl = options.successUrl ?? `${window.location.origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`;
+      const cancelUrl = options.cancelUrl ?? window.location.href;
 
-      const data = await response.json();
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-checkout`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            priceId: options.priceId,
+            mode: options.mode,
+            successUrl,
+            cancelUrl,
+          }),
+        }
+      );
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to create checkout session');
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error ?? 'Failed to create checkout session.');
       }
 
-      if (data.url) {
-        window.location.href = data.url;
-      }
+      const { url } = await response.json();
+      if (!url) throw new Error('No checkout URL returned.');
+
+      window.location.href = url;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
-      setLoadingPriceId(null);
+      setError((err as Error).message);
+      setLoading(false);
     }
-  };
+  }
 
-  return { initiateCheckout, loadingPriceId, error };
+  return { startCheckout, loading, error };
 }
