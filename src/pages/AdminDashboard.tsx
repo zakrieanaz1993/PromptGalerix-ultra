@@ -108,10 +108,10 @@ export function AdminDashboard() {
         supabase.rpc('get_top_users_by_copies', { p_limit: 5 }),
         supabase.rpc('get_pending_users_count'),
         token
-          ? supabase.rpc('admin_get_contributor_submissions', { p_session_token: token, p_status_filter: null })
+          ? supabase.rpc('admin_get_contributor_submissions', { p_session_token: token, p_status: null })
           : Promise.resolve({ data: [] as any[] }),
         supabase.from('role_applications').select('id, application_status').eq('application_status', 'pending'),
-        token ? supabase.rpc('admin_get_affiliate_withdrawals_v2', { p_session_token: token }) : Promise.resolve({ data: [] as any[] }),
+        token ? supabase.rpc('admin_get_affiliate_withdrawals_v2', { p_session_token: token, p_status: null }) : Promise.resolve({ data: [] as any[] }),
         token ? supabase.rpc('admin_get_contributor_withdrawals', { p_session_token: token }) : Promise.resolve({ data: [] as any[] }),
       ]);
 

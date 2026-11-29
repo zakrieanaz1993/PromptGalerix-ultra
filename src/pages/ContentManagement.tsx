@@ -133,15 +133,20 @@ export function ContentManagement() {
   async function fetchPrompts() {
     setLoading(true);
 
-    const { data, error } = await supabase
+    const request = supabase
       .from('prompts')
-      .select('*')
+      .select('id, title, subtitle, content, category, tags, created_at, created_by, copy_count, image_url, image_path, is_locked, locked_at, locked_by, lock_reason, ai_model')
       .order('created_at', { ascending: false });
+    const timeout = new Promise<{ data: null; error: Error }>((resolve) => {
+      window.setTimeout(() => resolve({ data: null, error: new Error('Permintaan mengambil prompt mengambil masa terlalu lama.') }), 10000);
+    });
+    const { data, error } = await Promise.race([request, timeout]);
 
     if (error) {
       console.error('Error fetching prompts:', error);
+      showNotification(error.message, 'error');
     } else if (data) {
-      setPrompts(data);
+      setPrompts(data as Prompt[]);
     }
 
     setLoading(false);
