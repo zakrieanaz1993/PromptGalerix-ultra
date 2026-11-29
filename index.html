@@ -1,42 +1,10 @@
 <!doctype html>
-<html lang="ms">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://youtube-nocookie.com https://player.vimeo.com https://*.youtube.com; img-src 'self' data: https: http:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https: wss://*.supabase.co; media-src 'self' https: data: blob:; child-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com;" />
-
-    <title>PromptGalerix Ultra</title>
-    <meta name="description" content="Galeri AI Prompt terbaik untuk Midjourney, DALL-E, Stable Diffusion & lebih. 1000+ prompt berkualiti tinggi." />
-    <meta name="theme-color" content="#2563eb" />
-
-    <!-- PWA -->
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/pwa-192.png" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="PromptGalerix" />
-    <meta name="mobile-web-app-capable" content="yes" />
-
-    <!-- Open Graph -->
-    <meta property="og:title" content="PromptGalerix" />
-    <meta property="og:description" content="1000+ AI Prompt untuk Midjourney, DALL-E & lebih. Percuma selamanya." />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="/pwa-512.png" />
-      <script>
-      (function () {
-        try {
-          var m = localStorage.getItem('pg_theme') || 'auto';
-          var h = new Date().getHours();
-          var dark = m === 'dark' || (m === 'auto' && (h >= 19 || h < 7));
-          if (dark) { document.documentElement.classList.add('dark'); document.documentElement.style.colorScheme = 'dark'; }
-        } catch (e) {}
-        try {
-          var sw = sessionStorage.getItem('pg_lang_switch');
-          if (sw && Date.now() - JSON.parse(sw).t < 15000) document.documentElement.classList.add('pg-lang-in');
-        } catch (e) {}
-      })();
-    </script>
+    <title>PromptGalerix</title>
   </head>
   <body>
     <div id="root"></div>
